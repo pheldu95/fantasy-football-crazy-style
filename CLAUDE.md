@@ -28,7 +28,7 @@ make test                        # phpunit
 ```
 
 - App: http://localhost:8080 (change with the `HTTP_PORT` env var)
-- Mercure debug UI: http://localhost:8080/.well-known/mercure/ui/
+- Mercure debugger: http://localhost:8080/.well-known/mercure/debug/
 - Postgres: `localhost:5432`, user/pass/db `app`/`app`/`app`
 
 ### Services (`compose.yaml`)
@@ -36,7 +36,10 @@ make test                        # phpunit
 - **php**: built from `docker/php/Dockerfile` (target `php_dev`). The repo is bind-mounted at `/var/www/app`. It runs as your host UID/GID, so generated files are owned by you. Xdebug is installed but off; enable it with `XDEBUG_MODE=debug`.
 - **nginx**: serves `public/` and forwards `index.php` to php-fpm. It also **proxies `/.well-known/mercure` to the hub**, so the browser subscribes on the same origin (no CORS, and the auth cookie works).
 - **database**: Postgres 16 with a healthcheck; data is kept in the `database_data` volume.
-- **mercure**: the hub, plain HTTP inside the network. The app publishes to `http://mercure/.well-known/mercure`.
+- **mercure**: the hub (`dunglas/mercure:v1.1`, Mercure protocol 1.0), plain HTTP inside the network. The app publishes to `http://mercure/.well-known/mercure`. Three settings in `compose.yaml` matter here:
+  - `MERCURE_TRUSTED_ISSUERS` must match the bundle's `iss` claim (`MERCURE_JWT_ISSUER`).
+  - `resource_identifier` is pinned to the public URL, because the bundle signs `aud` with that URL. Without the pin, the hub derives the audience from the request Host (`mercure`), and publishes get rejected.
+  - `protocol_version_compatibility 8` is needed because ux-turbo's stream controller still subscribes with the pre-1.0 `?topic=` param. Remove it once ux-turbo uses `match`.
 
 Env: `.env` holds host-side defaults (`localhost`). `compose.yaml` overrides `DATABASE_URL` and `MERCURE_*` with container hostnames. Put personal overrides in `.env.local` (gitignored). Flex's Docker recipe integration is turned off (`extra.symfony.docker: false`) so packages don't rewrite `compose.yaml`.
 

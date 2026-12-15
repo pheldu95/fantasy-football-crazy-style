@@ -54,17 +54,26 @@ services:
       start_period: 30s
 
   mercure:
-    image: dunglas/mercure
+    image: dunglas/mercure:v1.1
     environment:
       # Plain HTTP inside the network; nginx fronts it at /.well-known/mercure
       SERVER_NAME: ":80"
       MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+      # Must match the bundle's "iss" claim (MERCURE_JWT_ISSUER in .env)
+      MERCURE_TRUSTED_ISSUERS: https://localhost
+      # Mercure 1.x checks the token "aud" against the hub's resource identifier,
+      # which it otherwise derives from the request Host. The app publishes via
+      # http://mercure/... but the bundle signs aud = MERCURE_PUBLIC_URL, so pin
+      # the identifier to the public URL. "debugger" serves /.well-known/mercure/debug/
+      # protocol_version_compatibility 8: symfony/ux-turbo's stream controller
+      # still subscribes with the pre-1.0 "?topic=" param (1.0 renamed it "match").
       MERCURE_EXTRA_DIRECTIVES: |
         anonymous
+        debugger
+        protocol_version_compatibility 8
+        resource_identifier http://localhost:${HTTP_PORT:-8080}/.well-known/mercure
         cors_origins http://localhost:${HTTP_PORT:-8080}
-    # dev.Caddyfile enables the hub's debug UI at /.well-known/mercure/ui/
-    command: /usr/bin/caddy run --config /etc/caddy/dev.Caddyfile
     volumes:
       - mercure_data:/data
       - mercure_config:/config
