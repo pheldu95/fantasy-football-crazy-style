@@ -1,0 +1,8 @@
+.git
+vendor
+var
+public/bundles
+public/assets
+assets/vendor
+.env.local
+.env.*.local
